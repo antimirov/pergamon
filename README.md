@@ -33,12 +33,101 @@ To add a new language, drop a module at `pergamon/languages/<iso>/__init__.py` e
 
 ## Six-Stage Pipeline
 
+```mermaid
+flowchart LR
+    A["1. Ingest\nEPUB / FB2 / TXT"] --> B["2. Lexicon\nProper Nouns & Stress"]
+    B --> C["3. Script & Verify\nSplit, Attribute, QA Gates"]
+    C --> D["4. Cast & Audition\nEntities, DSP, Voice Library"]
+    D --> E["5. Synthesize\nCached WAVs + MP3 Assembly"]
+    E --> F["6. Finalize\nID3v2 Check + Full-Album Sync"]
+    E -. "Listen & Locate MM:SS" .-> R["Surgical Repair\nMode A / Mode B"]
+    R -. "Re-render Only Changed Blocks" .-> E
+```
+
 1. **`ingest`**: Parse `.epub`, `.fb2`, `.txt`, `.md`, or `.html` into `source/chapters/`, detect language, estimate duration & cost, extract cover art, and initialize a Git-backed workspace.
 2. **`lexicon`**: Scan proper nouns, acronyms, and hyphenated terms; verify stressed/phonetic overrides; surgically refresh only matching WAV blocks (`pergamon lexicon refresh`).
 3. **`script` & `verify`**: Segment narration/dialogue, resolve speakers, enforce deterministic hard gates (prompt leaks, JSON leaks, mojibake, mixed-script tokens, orphan punctuation, unknown speakers, duplicates, monotonicity), and report deep advisories (EPUB sentence coverage, low-overlap chunks, broken dashes, trapped quotes, cast parity).
 4. **`cast`**: Entity-persona resolution (`CastRegistry`) unifying aliases, radio/intercom/telepathy callsigns (same voice actor + DSP filter chain), and chapter-scoped role tags; browse voices via Gemini Extended Voice Library (`pergamon voices list`); render auditions and multi-voice scene previews.
 5. **`synthesize`**: Group consecutive chunks per speaker (`max_chars=650`), render dual simultaneous speakers, enforce strict inode isolation (`st_nlink == 1`), audit MD5 duplicates / orphans / tiny files / CPS bounds, assemble MP3s with studio pauses and timeline JSONs (`chXX_timeline.json`).
 6. **`finalize`**: Validate UTF-8 ID3v2 tags (`mutagen` with `ffprobe` fallback), package `final_book/` with `cover.png`, and perform SMB-safe full-album sync with NFC/NFD normalization and byte-size parity verification.
+
+---
+
+## Book Workspace & Output Directory Structure
+
+Producing a full-cast 20–40 hour audiobook is not a one-shot script run — it is a **multi-day, iterative production process** spanning script audits, pronunciation fixes, voice auditions, chapter-by-chapter synthesis, and post-listening surgical repairs.
+
+For that reason, **every book session lives in its own standalone, local Git-backed workspace** (registered in `~/.config/pergamon/registry.json`, so multiple books or language editions can run in parallel without colliding):
+
+- **Automatic Git checkpoints**: Every stage (`ingest`, `lexicon`, `script`, `cast`, `repair`, `synthesize`, `inherit`) commits JSON state changes locally and appends a timestamped entry to `PRODUCTION_LOG.md`, making every edit auditable and reversible.
+- **Resumable across days or weeks**: Run `pergamon status -s <session>` at any point to see exact chapter progress, uncast speakers, cache hits, and the recommended next command.
+- **Configurable Git tracking & split storage**: By default (`.gitignore` preset `default`), lightweight JSON scripts and manifests stay in Git while heavy multi-GB audio caches are ignored (or switch via `pergamon gitignore --preset track-masters|track-all`). Pass `--audio-dir /Volumes/ExternalDrive/mybook` at ingest time to keep Git metadata on local SSD and audio caches/masters on an external volume.
+
+### Example Workspace Tree
+
+```text
+~/audiobooks/starfall-en/                 # Standalone Git repo for one book session
+├── .git/                                 # Local checkpoint history (one commit per stage/repair)
+├── .gitignore                            # Managed via `pergamon gitignore` (default / track-masters / track-all)
+├── .lock.json                            # Ephemeral PID lock while a synthesis job is running
+├── project.json                          # Session metadata (session_id, book_id, title, author, lang, stage)
+├── PRODUCTION_LOG.md                     # Chronological production logbook (auto-updated on checkpoints)
+├── cover.png                             # Extracted or user-supplied cover art (copied into final_book/)
+├── annotated_script.json                 # Canonical flat array of chunks: {speaker, text, instruct}
+├── chapter_index.json                    # Monotonic [start_idx, end_idx] chapter boundaries, titles & slugs
+├── cast.json                             # Canonical CharacterEntities, voice profiles, DSP & PersonaAliases
+├── lexicon.json                          # Verified domain/proper-noun pronunciation & stress overrides
+├── cache_manifest.json                   # Per-chapter block counts, durations & assembled MP3 metadata
+│
+├── source/
+│   └── chapters/                         # Extracted plain-text chapters (source of truth for QA gates)
+│       ├── ch00.txt
+│       ├── ch01.txt
+│       └── ...
+│
+├── auditions/                            # Clickable voice audition WAVs & multi-voice scene previews
+│   ├── captain_01_Orus_normal.wav
+│   ├── captain_02_Algenib_normal.wav
+│   └── preview_ch01_00014_00023.wav
+│
+├── audio_cache/                          # Inode-isolated (st_nlink == 1) per-block WAV cache
+│   ├── ch00/
+│   │   ├── block_00000_00001_NARRATOR.wav
+│   │   └── ...
+│   └── ch01/
+│       ├── heading_ch01.wav              # Dedicated spoken chapter heading ("Chapter 1. The Departure.")
+│       ├── block_00014_00016_NARRATOR.wav
+│       ├── block_00017_00017_CAPTAIN.wav
+│       └── ...
+│
+├── audio_output/                         # Assembled chapter MP3s + exact millisecond block timelines
+│   ├── ch00_timeline.json                # Maps every block to [start_ms, end_ms] for `pergamon locate`
+│   ├── ch01_timeline.json
+│   ├── starfall_ch00_prologue.mp3
+│   └── starfall_ch01_the_departure.mp3
+│
+└── final_book/                           # Release-ready, ID3-verified audiobook album
+    └── Jane Doe - Starfall/
+        ├── cover.png
+        ├── starfall_ch00_prologue.mp3
+        └── starfall_ch01_the_departure.mp3
+```
+
+### How Surgical Repair Reuses Cached Audio
+
+When you spot a mistake while listening (e.g., wrong speaker or mispronunciation at `14:22` in Chapter 1), Pergamon avoids re-rendering the entire chapter:
+
+```mermaid
+flowchart TD
+    L["Listener hears issue\nChapter 1 @ 14:22"] --> LOC["pergamon locate -s id --chapter 1 --at 14:22\nReads audio_output/ch01_timeline.json"]
+    LOC --> HIT["Exact block & chunk indices\nblock_00017_00017_CAPTAIN.wav"]
+    HIT --> MODE{"Does script length change?"}
+    MODE -- "No (speaker / text / tombstone)" --> MA["Mode A: pergamon repair ...\nIn-place edit, purges ONLY affected WAV"]
+    MODE -- "Yes (insert / split / delete)" --> MB["Mode B: pergamon repair apply-batch\nRebuilds chapter_index + two-phase WAV staging"]
+    MA --> SYN["pergamon synthesize --chapter 1\nRenders only missing WAVs; 99% cache hit"]
+    MB --> SYN
+    SYN --> FIN["pergamon finalize\nValidates ID3v2 + full-album sync"]
+```
 
 ---
 
