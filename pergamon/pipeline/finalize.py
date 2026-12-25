@@ -23,7 +23,7 @@ import sys
 from typing import Any, Dict, List, Optional, Sequence
 import unicodedata
 
-from mutagen.id3 import ID3
+from mutagen.id3 import APIC, ID3
 from mutagen.mp3 import MP3
 
 from pergamon.languages import load_language_pack
@@ -183,12 +183,40 @@ def _find_primary_dest_dir(workspace: BookWorkspace, album_title: str, author: s
     return out_root / f"{author} - {album_title}"
 
 
+def embed_cover_art(mp3_path: Path, cover_path: Path) -> bool:
+    """Embed `cover_path` (PNG or JPEG) as an ID3v2 front-cover APIC frame in `mp3_path`."""
+    raw = cover_path.read_bytes()
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif raw.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    else:
+        return False
+
+    audio = MP3(str(mp3_path), ID3=ID3)
+    if audio.tags is None:
+        audio.add_tags()
+    audio.tags.delall("APIC")
+    audio.tags.add(
+        APIC(
+            encoding=3,
+            mime=mime,
+            type=3,  # Front cover
+            desc="Cover",
+            data=raw,
+        )
+    )
+    audio.save(v2_version=3)
+    return True
+
+
 def finalize_workspace(
     workspace: BookWorkspace,
     secondary_dir: Optional[Path] = None,
     date_suffix: Optional[str] = None,
     chapters: Optional[Sequence[int]] = None,
     dry_run: bool = False,
+    embed_cover: bool = False,
     audio_dir: Optional[Path] = None,
     out_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
@@ -224,8 +252,14 @@ def finalize_workspace(
     if not dry_run:
         primary_dest.mkdir(parents=True, exist_ok=True)
 
+    cover_src = workspace.workdir / "cover.png"
+    cover_status = "missing"
+    if cover_src.exists():
+        cover_status = _sync_file(cover_src, primary_dest / "cover.png", dry_run=dry_run)
+
     tag_problems: List[Dict[str, Any]] = []
     primary_synced = {"copied": 0, "unchanged": 0}
+    embedded_cover_count = 0
     total_size_bytes = 0
 
     for src in selected_mp3s:
@@ -238,14 +272,13 @@ def finalize_workspace(
         )
         if probs:
             tag_problems.append({"file": src.name, "problems": probs})
-        status = _sync_file(src, primary_dest / src.name, dry_run=dry_run)
+        dst_mp3 = primary_dest / src.name
+        status = _sync_file(src, dst_mp3, dry_run=dry_run)
+        if embed_cover and cover_src.exists() and not dry_run and dst_mp3.exists():
+            if embed_cover_art(dst_mp3, cover_src):
+                embedded_cover_count += 1
         primary_synced[status] += 1
-        total_size_bytes += src.stat().st_size
-
-    cover_src = workspace.workdir / "cover.png"
-    cover_status = "missing"
-    if cover_src.exists():
-        cover_status = _sync_file(cover_src, primary_dest / "cover.png", dry_run=dry_run)
+        total_size_bytes += (dst_mp3.stat().st_size if (not dry_run and dst_mp3.exists()) else src.stat().st_size)
 
     # Full-album sync to secondary target (always syncs ALL chapter MP3s + cover.png, never partial!)
     secondary_dest: Optional[Path] = None
@@ -263,13 +296,13 @@ def finalize_workspace(
         )
         secondary_dest = _resolve_secondary_subdir(sec_root, folder_name, dry_run=dry_run)
         secondary_synced = {"copied": 0, "unchanged": 0}
-        # Source of truth for full album: primary_dest (if exists) union all_mp3s
+        # Source of truth for full album: all_mp3s overridden by primary_dest (preserves embedded cover art!)
         full_sources: Dict[str, Path] = {}
+        for p in all_mp3s:
+            full_sources[p.name] = p
         if primary_dest.exists():
             for p in sorted(primary_dest.glob("*.mp3")):
                 full_sources[p.name] = p
-        for p in all_mp3s:
-            full_sources[p.name] = p
         expected_sizes: Dict[str, int] = {}
         for name, src_p in sorted(full_sources.items()):
             st = _sync_file(src_p, secondary_dest / name, dry_run=dry_run)
@@ -298,6 +331,7 @@ def finalize_workspace(
         "mp3_count": len(selected_mp3s),
         "total_size_mb": round(total_size_bytes / (1024 * 1024), 2),
         "cover_status": cover_status,
+        "embedded_cover_count": embedded_cover_count,
         "primary_synced": primary_synced,
         "secondary_synced": secondary_synced,
         "tag_problems": tag_problems,

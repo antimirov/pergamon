@@ -205,6 +205,21 @@ def test_finalize_full_album_sync_and_dry_run(tmp_path: Path):
     assert "demo_book_ch01_nachalo.mp3" in sec_files
     assert "cover.png" in sec_files
 
+    # Test --embed-cover with valid PNG magic bytes -> writes ID3v2 APIC front-cover frame
+    from mutagen.id3 import ID3
+
+    png_header = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    (ws.workdir / "cover.png").write_bytes(png_header)
+    emb = finalize_workspace(ws, secondary_dir=sec_root, date_suffix="2026-12-25", embed_cover=True, dry_run=False)
+    assert emb["ok"] is True
+    assert emb["embedded_cover_count"] == 2
+    assert emb["parity"]["ok"] is True
+    final_mp3 = Path(emb["primary_dest"]) / "demo_book_ch01_nachalo.mp3"
+    apics = ID3(str(final_mp3)).getall("APIC")
+    assert len(apics) == 1
+    assert apics[0].mime == "image/png"
+    assert apics[0].data == png_header
+
 
 def test_apply_batch_repair_two_phase_shift_and_inode_isolation(tmp_path: Path):
     ws = BookWorkspace.initialize(tmp_path / "ws_batch", "b", "Книга", "Автор", "ru")

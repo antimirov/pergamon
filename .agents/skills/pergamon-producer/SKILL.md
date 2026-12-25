@@ -95,15 +95,16 @@ pergamon synthesize -s <session_id> --chapters 0..4 --backend auto --concurrency
 
 ---
 
-## Stage 6: Repairs & Final Album Delivery (`locate`, `repair`, `finalize`)
+## Stage 6: Repairs, Cover Artwork & Final Album Delivery (`locate`, `repair`, `finalize`)
 ```bash
 pergamon locate -s <session_id> --chapter 6 --at 14:22 --json
-pergamon repair speaker -s <session_id> --chunk <idx> --speaker "ИГОРЬ" --json
-pergamon repair text -s <session_id> --chunk <idx> --text "Исправленный текст." --json
+pergamon repair speaker -s <session_id> --chunk <idx> --speaker "CHARACTER" --json
+pergamon repair text -s <session_id> --chunk <idx> --text "Corrected line." --json
 pergamon repair tombstone -s <session_id> --chunk <idx> --json
 pergamon repair apply-batch -s <session_id> --plan fixes.json [--dry-run] --json
-pergamon finalize -s <session_id> [--secondary-dir "/Volumes/drive/book"] [--date-suffix] --json
+pergamon finalize -s <session_id> [--embed-cover] [--secondary-dir "/Volumes/drive/book"] [--date-suffix] --json
 ```
 - Use **Mode A (tombstone)** for removing bad/duplicate lines without shifting indices.
 - Use **Mode B (`repair apply-batch`)** when inserting missing turns or Variant B action-tag splits (`[CHAR] → [NARRATOR] → [CHAR]`) so cached WAVs shift safely via two-phase staging with `st_nlink == 1`.
+- **Cover Artwork (Chef's Kiss)**: Before final packaging, check `<workspace>/cover.png` (auto-extracted from `.epub`/`.fb2` during `ingest`). If missing or low-resolution, offer to generate bespoke square (`1:1`) audiobook cover art matching the book's genre, title, and author (using the agent's image generator) or accept user-supplied artwork, save to `<workspace>/cover.png`, and pass `--embed-cover` to embed ID3v2 `APIC` front-cover art into every MP3 alongside folder `cover.png`.
 - Always run `pergamon finalize` for full-album ID3 validation, `cover.png`, and byte-parity SMB/external sync. Record every production change in `PRODUCTION_LOG.md`.

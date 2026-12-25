@@ -715,6 +715,7 @@ def cmd_finalize(args: argparse.Namespace, registry: SessionRegistry) -> int:
         date_suffix=getattr(args, "date_suffix", None),
         chapters=ch_list,
         dry_run=bool(getattr(args, "dry_run", False)),
+        embed_cover=bool(getattr(args, "embed_cover", False)),
     )
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -1095,6 +1096,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     sp_finalize.add_argument("--secondary-dir", help="Optional secondary/SMB root directory for date-suffixed full-album copy")
     sp_finalize.add_argument("--date-suffix", help="Optional suffix (YYYY-MM-DD or 'none' to omit date suffix)")
     sp_finalize.add_argument("--chapters", help="Optional subset of chapters to validate/copy to primary (secondary always syncs full album)")
+    sp_finalize.add_argument("--embed-cover", action="store_true", help="Embed cover.png as ID3v2 APIC front-cover artwork inside each finalized MP3")
     sp_finalize.add_argument("--dry-run", action="store_true", help="Validate and simulate sync without writing files")
     sp_finalize.add_argument("--json", action="store_true", help="Output structured JSON")
 

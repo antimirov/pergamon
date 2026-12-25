@@ -39,7 +39,7 @@ flowchart LR
     B --> C["3. Script & Verify\nSplit, Attribute, QA Gates"]
     C --> D["4. Cast & Audition\nEntities, DSP, Voice Library"]
     D --> E["5. Synthesize\nCached WAVs + MP3 Assembly"]
-    E --> F["6. Finalize\nID3v2 Check + Full-Album Sync"]
+    E --> F["6. Finalize\nCover Art, ID3v2 & Full-Album Sync"]
     E -. "Listen & Locate MM:SS" .-> R["Surgical Repair\nMode A / Mode B"]
     R -. "Re-render Only Changed Blocks" .-> E
 ```
@@ -49,7 +49,14 @@ flowchart LR
 3. **`script` & `verify`**: Segment narration/dialogue, resolve speakers, enforce deterministic hard gates (prompt leaks, JSON leaks, mojibake, mixed-script tokens, orphan punctuation, unknown speakers, duplicates, monotonicity), and report deep advisories (EPUB sentence coverage, low-overlap chunks, broken dashes, trapped quotes, cast parity).
 4. **`cast`**: Entity-persona resolution (`CastRegistry`) unifying aliases, radio/intercom/telepathy callsigns (same voice actor + DSP filter chain), and chapter-scoped role tags; browse voices via Gemini Extended Voice Library (`pergamon voices list`); render auditions and multi-voice scene previews.
 5. **`synthesize`**: Group consecutive chunks per speaker (`max_chars=650`), render dual simultaneous speakers, enforce strict inode isolation (`st_nlink == 1`), audit MD5 duplicates / orphans / tiny files / CPS bounds, assemble MP3s with studio pauses and timeline JSONs (`chXX_timeline.json`).
-6. **`finalize`**: Validate UTF-8 ID3v2 tags (`mutagen` with `ffprobe` fallback), package `final_book/` with `cover.png`, and perform SMB-safe full-album sync with NFC/NFD normalization and byte-size parity verification.
+6. **`finalize`**: Validate UTF-8 ID3v2 tags (`mutagen` with `ffprobe` fallback), package `final_book/` with square audiobook cover art (`cover.png` + optional `--embed-cover` ID3v2 `APIC` embedding), and perform SMB-safe full-album sync with NFC/NFD normalization and byte-size parity verification.
+
+### Cover Artwork (The Chef's Kiss)
+
+Every finished audiobook looks like a proper release in BookPlayer, Apple Books, Prologue, and Smart Audiobook Player:
+- **Automatic extraction**: `pergamon ingest` extracts embedded cover art from `.epub` and `.fb2` ebooks directly into `<workspace>/cover.png`.
+- **Agent-generated custom covers**: If the source book has no cover (e.g., `.txt`/`.md`) or a low-resolution ebook thumbnail, the `pergamon-producer` skill prompts the Executive Producer to generate bespoke square (`1:1`) audiobook cover art tailored to the title, author, and genre — or drop in custom artwork at `<workspace>/cover.png`.
+- **Dual delivery**: `pergamon finalize` copies `cover.png` into the album folder (and any external backup volume) and supports `--embed-cover` to embed PNG/JPEG artwork directly into every chapter MP3 as an ID3v2 `APIC` front-cover frame.
 
 ---
 
@@ -201,8 +208,8 @@ pergamon repair speaker -s mybook-en --chunk 142 --speaker ALICE
 pergamon repair apply-batch -s mybook-en --plan fixes.json --dry-run --json
 pergamon script realign-index -s mybook-en --epub path/to/book.epub --json
 
-# Validate UTF-8 ID3 tags, package final_book/, and optionally sync full album to external drive
-pergamon finalize -s mybook-en --secondary-dir /path/to/archive --dry-run --json
+# Validate UTF-8 ID3 tags, embed cover art, package final_book/, and sync full album
+pergamon finalize -s mybook-en --embed-cover --secondary-dir /path/to/archive --dry-run --json
 ```
 
 ---
