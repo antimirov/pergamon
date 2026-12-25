@@ -150,6 +150,22 @@ flowchart TD
 - Local offline TTS backends (Kokoro / Piper / Qwen3-TTS / MLX)
 - Built-in local LLM annotation runner (Ollama / LiteRT)
 
+### Cost Estimation & Model Tradeoffs
+
+Run `pergamon inspect path/to/book.epub` before creating a workspace to get a tailored duration and cost projection for your book. Below are empirical and list-rate estimates (~52,000–55,000 characters ≈ 1 audio hour):
+
+| Engine / Model | Approx. Rate per Audio Hour | *Harry Potter 1* (~8.5 h / ~77k words) | *Fellowship of the Ring* (~19 h / ~187k words) | *Lord of the Rings* Trilogy (~54 h / ~480k words) | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Google Gemini 3.8 Flash TTS** (`gemini_direct` / OpenRouter) | **~$0.56 / hr** *(empirically metered)* | ~$4.80 | ~$10.70 | ~$30.50 | Implemented |
+| **ElevenLabs (Subscription, ~1M chars/mo)** | ~$0.65–$1.30 / hr *(within monthly cap)* | ~$12–$24 *(1 mo)* | ~$24 *(1–2 mo)* | ~$60 *(3 mo)* | Planned |
+| **ElevenLabs (API Pay-as-you-go)** | ~$9.50 / hr *(~$0.18 / 1k chars)* | ~$79 | ~$185 | ~$468 | Planned |
+| **Local Offline TTS** (Kokoro / Piper / Qwen3-TTS) | **$0.00 / hr** *(local GPU/NPU)* | $0.00 | $0.00 | $0.00 | Planned |
+
+> **Choosing between Gemini Flash 3.8, ElevenLabs, and Local TTS**
+> - **Google Gemini 3.8 Flash TTS** hits the best pay-as-you-go price/quality balance at ~$0.56/hour — no monthly quota caps, predictable linear scaling for epics, and `--backend auto` consumes any monthly Google Gemini API credits first before falling back to OpenRouter. Block-level caching keeps surgical re-renders to pennies.
+> - **ElevenLabs Subscription** can also be a **very strong deal depending on book size and input format**: if your cleaned ebook text (after stripping HTML/FB2 markup, footnotes, and front/back matter) fits comfortably inside one monthly character allowance (e.g., ~400k–1M characters, covering most 8–20 hour novels), the effective cost per hour is close to Gemini while offering ElevenLabs' voice library. It mainly becomes expensive if a huge multi-book epic spills across several billing cycles or if you use on-demand pay-as-you-go API pricing.
+> - **Local Offline TTS**: Early prototyping started with local models. Running locally is completely free and private — great for zero-cost drafts — though expressive multi-character acting, pacing across long paragraphs, and stress accuracy in morphologically rich languages (Ukrainian, Polish, Russian, etc.) were noticeably lower than frontier cloud models.
+
 ---
 
 ## Quickstart
