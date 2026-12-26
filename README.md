@@ -1,6 +1,6 @@
 # Pergamon (`pergamon`)
 
-> *When Alexandria halted the export of papyrus, the Library of Pergamon invented a new medium—parchment (`pergamenum`) and the codex.*
+> *When papyrus supplies from Egypt grew scarce, the Library of Pergamon scaled up and refined parchment production (`charta pergamena`)—giving the durable new writing medium its name.*
 
 **Pergamon** is an agent-native, multi-voice **ebook-to-audiobook pipeline** with dynamically loaded **language packs**, Git-backed resumable book workspaces, inode-isolated audio caching, and pluggable **TTS / LLM backends**.
 
