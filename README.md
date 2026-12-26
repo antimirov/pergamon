@@ -157,6 +157,7 @@ flowchart TD
 - Google Colab GPU worker notebooks
 - Local offline TTS backends (Kokoro / Piper / Qwen3-TTS / MLX)
 - Built-in local LLM annotation runner (Ollama / LiteRT)
+- Optional full-text automatic stress preprocessing (annotating stresses on every word before TTS synthesis to eliminate mispronunciations and homograph errors)
 
 ### Cost Estimation & Model Tradeoffs
 
