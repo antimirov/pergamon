@@ -1,10 +1,16 @@
 # Pergamon (`pergamon`)
 
-> *When papyrus supplies from Egypt grew scarce, the Library of Pergamon scaled up and refined parchment production (`charta pergamena`)—giving the durable new writing medium its name.*
+> *When papyrus supplies from Egypt grew scarce, the Library of Pergamon scaled up and refined parchment production (`charta pergamena`) — giving the durable new writing medium its name.*
 
 **Pergamon** is an agent-native, multi-voice **ebook-to-audiobook pipeline** with dynamically loaded **language packs**, Git-backed resumable book workspaces, inode-isolated audio caching, and pluggable **TTS / LLM backends**.
 
 Instead of hardcoding one language's grammar or mixing book state with engine code, Pergamon cleanly separates the **core 6-stage pipeline** (`pergamon/pipeline/`), **language packs** (`pergamon/languages/<lang>/`), and **compute backends** (`pergamon/backends/`).
+
+---
+
+## Why Pergamon?
+
+If a book already has a great recording on Audible or Storytel, buy or listen to it there — nothing beats a master human performance. But most stores focus on mainstream releases, which leaves out the vast majority of literature. For many readers, the rare, older, niche, or non-English books they actually want to hear have never been narrated — and probably never will be. Now there is a way to voice them properly.
 
 ---
 
