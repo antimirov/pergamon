@@ -64,6 +64,8 @@ Every finished audiobook looks like a proper release in BookPlayer, Apple Books,
 
 Producing a full-cast 20–40 hour audiobook is not a one-shot script run — it is a **multi-day, iterative production process** spanning script audits, pronunciation fixes, voice auditions, chapter-by-chapter synthesis, and post-listening surgical repairs.
 
+Most automated, one-click ebook-to-audio tools follow the **Pareto principle (the 80/20 rule)**: they get you **80% of the way there in 20% of the time**. Pergamon is built for the opposite half of the curve: **finishing that last 20% in 80% of the time**. Diminishing returns apply here — caught misattributions, fixed stresses, clean pacing, distinct character voices, and post-listening repairs are what separate a genuine audiobook from auto-generated text-to-speech. The north star is the benchmark set by master human narrators like **Humphrey Bower** (e.g. *Shantaram* and *The Power of One*) — Pergamon aims to get as close as possible to that level of craft.
+
 For that reason, **every book session lives in its own standalone, local Git-backed workspace** (registered in `~/.config/pergamon/registry.json`, so multiple books or language editions can run in parallel without colliding):
 
 - **Automatic Git checkpoints**: Every stage (`ingest`, `lexicon`, `script`, `cast`, `repair`, `synthesize`, `inherit`) commits JSON state changes locally and appends a timestamped entry to `PRODUCTION_LOG.md`, making every edit auditable and reversible.
