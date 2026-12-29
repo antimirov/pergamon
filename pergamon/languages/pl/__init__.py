@@ -126,7 +126,11 @@ class PolishLanguagePack(LanguagePack):
         return slug[:48] if slug else f"chapter_{chapter_number:02d}"
 
     def normalize_prosody_punctuation(
-        self, text: str, lexicon_path: Optional[Path] = None
+        self,
+        text: str,
+        lexicon_path: Optional[Path] = None,
+        stress_mode: str = "homographs",
+        stress_style: str = "acute",
     ) -> str:
         normalized = text.replace("...", "…")
         for abbr, full in self.abbreviations.items():

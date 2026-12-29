@@ -163,6 +163,35 @@ class TestLanguagePack(unittest.TestCase):
             "мы остались вдвоём на звёздном корабле",
         )
 
+    def test_russian_full_yofication_and_stress_modes(self) -> None:
+        ru = load_language_pack("ru")
+        # Unambiguous -ённо/-ённый participles and high-frequency ё words
+        self.assertEqual(
+            ru.normalize_yo("Отец недоуменно и удивленно смотрел, как он пришел и произнес слово."),
+            "Отец недоумённо и удивлённо смотрел, как он пришёл и произнёс слово.",
+        )
+        # Must NOT corrupt е-stems like 'вынужденно' or 'уверенно'
+        self.assertEqual(
+            ru.normalize_yo("Он вынужденно и уверенно кивнул."),
+            "Он вынужденно и уверенно кивнул.",
+        )
+        # Stress mode: off vs homographs vs full (acute & upper)
+        sample = "Отец недоуменно смотрел у пульта на прозрачность."
+        out_off = ru.normalize_prosody_punctuation(sample, stress_mode="off")
+        self.assertIn("недоумённо", out_off)
+        self.assertIn("у пульта", out_off)
+
+        out_hom = ru.normalize_prosody_punctuation(sample, stress_mode="homographs")
+        self.assertIn("у пУльта", out_hom)
+
+        out_full_acute = ru.normalize_prosody_punctuation(sample, stress_mode="full", stress_style="acute")
+        self.assertIn("смотре́л", out_full_acute)
+        self.assertIn("прозра́чность", out_full_acute)
+
+        out_full_upper = ru.normalize_prosody_punctuation(sample, stress_mode="full", stress_style="upper")
+        self.assertIn("смотрЕл", out_full_upper)
+        self.assertIn("прозрАчность", out_full_upper)
+
 
 if __name__ == "__main__":
     unittest.main()

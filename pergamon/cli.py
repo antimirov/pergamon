@@ -586,6 +586,8 @@ def cmd_preview(args: argparse.Namespace, registry: SessionRegistry) -> int:
         start_block=args.start_block,
         backend_name=getattr(args, "backend", "auto"),
         model=getattr(args, "model", None),
+        stress_mode=getattr(args, "stress_mode", "homographs"),
+        stress_style=getattr(args, "stress_style", "acute"),
     )
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
@@ -844,6 +846,8 @@ def cmd_synthesize(args: argparse.Namespace, registry: SessionRegistry) -> int:
                 assemble_only=assemble_only,
                 backend_name=getattr(args, "backend", "auto"),
                 model=getattr(args, "model", None),
+                stress_mode=getattr(args, "stress_mode", "homographs"),
+                stress_style=getattr(args, "stress_style", "acute"),
                 progress_callback=progress,
             )
             if getattr(args, "checkpoint", True):
@@ -1031,6 +1035,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     sp_preview.add_argument("--start-block", type=int, help="Optional starting block index within the chapter")
     sp_preview.add_argument("--backend", default="auto", choices=["auto", "gemini_direct", "openrouter_audio"], help="TTS backend")
     sp_preview.add_argument("--model", help="Optional TTS model override")
+    sp_preview.add_argument("--stress-mode", default="homographs", choices=["off", "homographs", "full"], help="Pre-TTS stress preprocessing mode")
+    sp_preview.add_argument("--stress-style", default="acute", choices=["acute", "upper"], help="Stress marker notation for full stress mode")
     sp_preview.add_argument("--json", action="store_true", help="Output structured JSON")
 
     # 11. `pergamon cache-audit`
@@ -1075,6 +1081,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     sp_synthesize.add_argument("--assemble-only", action="store_true", help="Only assemble MP3 from existing cache without generating audio")
     sp_synthesize.add_argument("--backend", default="auto", choices=["auto", "gemini_direct", "openrouter_audio"], help="TTS backend (default: auto)")
     sp_synthesize.add_argument("--model", help="Optional TTS model override")
+    sp_synthesize.add_argument("--stress-mode", default="homographs", choices=["off", "homographs", "full"], help="Pre-TTS stress preprocessing mode (default: homographs)")
+    sp_synthesize.add_argument("--stress-style", default="acute", choices=["acute", "upper"], help="Stress marker notation for full stress mode (default: acute)")
     sp_synthesize.add_argument("--no-checkpoint", dest="checkpoint", action="store_false", help="Do not create git checkpoint commit")
     sp_synthesize.add_argument("--json", action="store_true", help="Output structured JSON")
 

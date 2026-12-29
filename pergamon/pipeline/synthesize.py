@@ -573,9 +573,16 @@ def _render_block_with_dual_support(
     lexicon_path: Optional[Path],
     tts_backend: Any,
     wav_path: Path,
+    stress_mode: str = "homographs",
+    stress_style: str = "acute",
 ) -> bool:
     """Render either a single speaker block or a dual simultaneous speaker block ('A И B' / 'A AND B')."""
-    norm_text = pack.normalize_prosody_punctuation(b.text, lexicon_path=lexicon_path)
+    norm_text = pack.normalize_prosody_punctuation(
+        b.text,
+        lexicon_path=lexicon_path,
+        stress_mode=stress_mode,
+        stress_style=stress_style,
+    )
     speaker = b.speaker.strip()
 
     dual_sep: Optional[str] = None
@@ -631,6 +638,8 @@ def synthesize_chapter(
     tts_backend: Optional[Any] = None,
     backend_name: str = "auto",
     model: Optional[str] = None,
+    stress_mode: str = "homographs",
+    stress_style: str = "acute",
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
 ) -> Dict[str, Any]:
     """Render and assemble a complete chapter into a studio MP3 master.
@@ -750,6 +759,8 @@ def synthesize_chapter(
                         lexicon_path=lexicon_path,
                         tts_backend=tts_backend,
                         wav_path=wav_path,
+                        stress_mode=stress_mode,
+                        stress_style=stress_style,
                     )
                     with lock:
                         completed_count += 1

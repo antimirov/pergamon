@@ -50,9 +50,13 @@ class LanguagePack(ABC):
 
     @abstractmethod
     def normalize_prosody_punctuation(
-        self, text: str, lexicon_path: Optional[Path] = None
+        self,
+        text: str,
+        lexicon_path: Optional[Path] = None,
+        stress_mode: str = "homographs",
+        stress_style: str = "acute",
     ) -> str:
-        """Apply language-specific punctuation, phonetic, and stress adjustments for natural TTS cadence."""
+        """Apply language-specific punctuation, ё-fication, phonetic, and stress adjustments for natural TTS cadence."""
 
     @abstractmethod
     def is_dialogue_paragraph(self, paragraph: str) -> bool:

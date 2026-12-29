@@ -51,7 +51,11 @@ class EnglishLanguagePack(LanguagePack):
         return f"{base}."
 
     def normalize_prosody_punctuation(
-        self, text: str, lexicon_path: Optional[Path] = None
+        self,
+        text: str,
+        lexicon_path: Optional[Path] = None,
+        stress_mode: str = "homographs",
+        stress_style: str = "acute",
     ) -> str:
         normalized = text.replace("...", "…")
         for abbr, full in self.abbreviations.items():

@@ -17,6 +17,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from pergamon.languages.base import DialogueSplitSegment, LanguageMetadata, LanguagePack
+from pergamon.languages.ru.yo_dict import apply_russian_stress, restore_russian_yo
 
 _FEMININE_ORDINALS: Dict[int, str] = {
     0: "Пролог",
@@ -385,101 +386,15 @@ class RussianLanguagePack(LanguagePack):
         return upper
 
     def normalize_yo(self, text: str) -> str:
-        """Restore contextual 'ё' in Russian homographs, idioms, and common vocabulary, binding tight collocations."""
-        if not text:
-            return text
-
-        # 1. High-frequency fixed idioms and paired collocations (with non-breaking ties)
-        idiom_replacements = [
-            (r"\bднем\s+и\s+ночью\b", "днём\u00A0и\u00A0ночью"),
-            (r"\bночью\s+и\s+днем\b", "ночью\u00A0и\u00A0днём"),
-            (r"\bДнем\s+и\s+ночью\b", "Днём\u00A0и\u00A0ночью"),
-            (r"\bНочью\s+и\s+днем\b", "Ночью\u00A0и\u00A0днём"),
-            (r"\bни\s+при\s+чем\b", "ни\u00A0при\u00A0чём"),
-            (r"\bНи\s+при\s+чем\b", "Ни\u00A0при\u00A0чём"),
-            (r"\bкак\s+ни\s+в\s+чем\s+не\s+бывало\b", "как\u00A0ни\u00A0в\u00A0чём\u00A0не\u00A0бывало"),
-            (r"\bКак\s+ни\s+в\s+чем\s+не\s+бывало\b", "Как\u00A0ни\u00A0в\u00A0чём\u00A0не\u00A0бывало"),
-            (r"\bто\s+и\s+дело\b", "то\u00A0и\u00A0дело"),
-            (r"\bТо\s+и\s+дело\b", "То\u00A0и\u00A0дело"),
-            (r"\bбок\s+о\s+бок\b", "бок\u00A0о\u00A0бок"),
-            (r"\bс\s+глазу\s+на\s+глаз\b", "с\u00A0глазу\u00A0на\u00A0глаз"),
-            (r"\bв\s+свой\s+черед\b", "в\u00A0свой\u00A0черёд"),
-            (r"\bв\s+свою\s+очередь\b", "в\u00A0свою\u00A0очередь"),
-        ]
-        for pat, rep in idiom_replacements:
-            text = re.sub(pat, rep, text)
-
-        # 2. Particle and adverbial 'ещё'
-        text = re.sub(r"\bеще\b", "ещё", text)
-        text = re.sub(r"\bЕще\b", "Ещё", text)
-
-        # 3. 'Всё' + verb combinations
-        verb_pattern = (
-            r"\b(все|Все)\s+(ищешь|ждешь|ждёшь|думаешь|знаешь|пытаешься|сидишь|"
-            r"стоишь|летаешь|смотришь|понимаешь|хочешь|делаешь|помнишь|считаешь|идет|идёт)\b"
-        )
-        text = re.sub(
-            verb_pattern,
-            lambda m: f"{'Всё' if m.group(1)[0].isupper() else 'всё'} {m.group(2)}",
-            text,
-            flags=re.IGNORECASE,
-        )
-
-        # 4. 'Всё' + comparative or adverb combinations
-        adv_pattern = (
-            r"\b(все|Все)\s+(ещё|еще|равно|же|-таки|таки|так|время|"
-            r"больше|меньше|чаще|дальше|хуже|лучше)\b"
-        )
-        text = re.sub(
-            adv_pattern,
-            lambda m: f"{'Всё' if m.group(1)[0].isupper() else 'всё'} {m.group(2)}",
-            text,
-            flags=re.IGNORECASE,
-        )
-
-        # 5. Colloquial closings: 'вот и всё', 'ну и всё'
-        text = re.sub(
-            r"\b(вот и|ну и)\s+все(?=[.,!?…—\s]|$)",
-            r"\1 всё",
-            text,
-            flags=re.IGNORECASE,
-        )
-
-        # 6. High-confidence vocabulary with unambiguous 'ё'
-        vocab_yo = [
-            (r"\bвдвоем\b", "вдвоём"), (r"\bВдвоем\b", "Вдвоём"),
-            (r"\bвтроем\b", "втроём"), (r"\bВтроем\b", "Втроём"),
-            (r"\bслез(ами|ах|ы|ам)\b", r"слёз\1"), (r"\bСлез(ами|ах|ы|ам)\b", r"Слёз\1"),
-            (r"\bзвездн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"звёздн\1"),
-            (r"\bЗвездн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"Звёздн\1"),
-            (r"\bтяжел(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"тяжёл\1"),
-            (r"\bТяжел(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"Тяжёл\1"),
-            (r"\bчерн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"чёрн\1"),
-            (r"\bЧерн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"Чёрн\1"),
-            (r"\bтемн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"тёмн\1"),
-            (r"\bТемн(ый|ая|ое|ые|ого|ой|ому|ым|ых|ую|ом)\b", r"Тёмн\1"),
-            (r"\bнаемник(а|у|ом|е|и|ов|ам|ами|ах)?\b", r"наёмник\1"),
-            (r"\bНаемник(а|у|ом|е|и|ов|ам|ами|ах)?\b", r"Наёмник\1"),
-            (r"\bсамолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"самолёт\1"),
-            (r"\bСамолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"Самолёт\1"),
-            (r"\bвертолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"вертолёт\1"),
-            (r"\bВертолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"Вертолёт\1"),
-            (r"\bпулемет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"пулемёт\1"),
-            (r"\bПулемет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"Пулемёт\1"),
-            (r"\bзвездолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"звездолёт\1"),
-            (r"\bЗвездолет(а|у|ом|е|ы|ов|ам|ами|ах)?\b", r"Звездолёт\1"),
-            (r"\bколес(а|у|ом|е|ами|ах)\b", r"колёс\1"),
-            (r"\bКолес(а|у|ом|е|ами|ах)\b", r"Колёс\1"),
-            (r"\bвперед\b", "вперёд"), (r"\bВперед\b", "Вперёд"),
-            (r"\bнавстречу\b", "навстречу"),
-        ]
-        for pat, rep in vocab_yo:
-            text = re.sub(pat, rep, text)
-
-        return text
+        """Restore contextual and unambiguous Russian 'ё' (including -ённо/-ённый participles and idioms)."""
+        return restore_russian_yo(text)
 
     def normalize_latin_and_stress(
-        self, text: str, lexicon_path: Optional[Path] = None
+        self,
+        text: str,
+        lexicon_path: Optional[Path] = None,
+        stress_mode: str = "homographs",
+        stress_style: str = "acute",
     ) -> str:
         """Expand Latin codes to Russian phonetics, restore 'ё', and apply stress rules."""
         if not text:
@@ -497,9 +412,12 @@ class RussianLanguagePack(LanguagePack):
         text = re.sub(pattern, lambda m: expand_latin_token(m.group(0)), text)
 
         text = self.normalize_yo(text)
-
-        for pat, replacement in RUSSIAN_BASE_STRESS_OVERRIDES:
-            text = re.sub(pat, replacement, text, flags=re.IGNORECASE)
+        text = apply_russian_stress(
+            text,
+            homograph_rules=RUSSIAN_BASE_STRESS_OVERRIDES,
+            mode=stress_mode,
+            style=stress_style,
+        )
 
         return self.apply_lexicon(text, lexicon_path=lexicon_path, skip_keys=("пульт",))
 
@@ -507,10 +425,19 @@ class RussianLanguagePack(LanguagePack):
         return f"Тестовая реплика персонажа {character_name}."
 
     def normalize_prosody_punctuation(
-        self, text: str, lexicon_path: Optional[Path] = None
+        self,
+        text: str,
+        lexicon_path: Optional[Path] = None,
+        stress_mode: str = "homographs",
+        stress_style: str = "acute",
     ) -> str:
-        """Normalize typography, Latin codes, 'ё', and stresses for Russian TTS."""
-        return self.normalize_latin_and_stress(text.replace("...", "…"), lexicon_path=lexicon_path)
+        """Normalize typography, Latin codes, 'ё', and pre-TTS stresses for Russian TTS."""
+        return self.normalize_latin_and_stress(
+            text.replace("...", "…"),
+            lexicon_path=lexicon_path,
+            stress_mode=stress_mode,
+            stress_style=stress_style,
+        )
 
     def is_dialogue_paragraph(self, paragraph: str) -> bool:
         """Check whether a paragraph starts with a Russian dialogue dash."""

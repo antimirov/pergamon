@@ -538,6 +538,8 @@ def render_scene_preview(
     tts_backend: Optional[Any] = None,
     backend_name: str = "auto",
     model: Optional[str] = None,
+    stress_mode: str = "homographs",
+    stress_style: str = "acute",
     max_chars: int = 650,
 ) -> Dict[str, Any]:
     """Render a short multi-voice scene preview WAV in `auditions/` before full chapter synthesis."""
@@ -602,6 +604,8 @@ def render_scene_preview(
                 lexicon_path=lexicon_path,
                 tts_backend=tts_backend,
                 wav_path=wav_path,
+                stress_mode=stress_mode,
+                stress_style=stress_style,
             )
             if not ok or not wav_path.exists():
                 raise RuntimeError(f"Failed to render preview block {b.cache_filename}")
